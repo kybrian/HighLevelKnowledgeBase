@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HighLevel Knowledge Base Explorer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #2563eb;
+            --primary-hover: #1d4ed8;
+            --sidebar-bg: #1e293b;
+            --sidebar-hover: #334155;
+            --sidebar-text: #e2e8f0;
+            --sidebar-muted: #94a3b8;
+            --content-bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --folder-color: #fbbf24;
+            --file-color: #60a5fa;
+            --scrollbar-bg: #334155;
+            --scrollbar-thumb: #475569;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background-color: var(--content-bg);
+            color: var(--text-primary);
+            line-height: 1.6;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Layout */
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 320px;
+            min-width: 320px;
+            background-color: var(--sidebar-bg);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease;
+            z-index: 100;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--sidebar-hover);
+        }
+
+        .sidebar-logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: white;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .sidebar-logo svg {
+            width: 32px;
+            height: 32px;
+            color: var(--primary-color);
+        }
+
+        /* Search */
+        .search-container {
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 12px 10px 40px;
+            background-color: var(--sidebar-hover);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            color: white;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            background-color: #1e293b;
+        }
+
+        .search-input::placeholder {
+            color: var(--sidebar-muted);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--sidebar-muted);
+            width: 18px;
+            height: 18px;
+        }
+
+        .search-clear {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--sidebar-muted);
+            cursor: pointer;
+            padding: 4px;
+            display: none;
+        }
+
+        .search-clear.visible {
+            display: block;
+        }
+
+        /* Navigation Tree */
+        .nav-tree-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 0;
+        }
+
+        .nav-tree-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .nav-tree-container::-webkit-scrollbar-track {
+            background: var(--scrollbar-bg);
+        }
+
+        .nav-tree-container::-webkit-scrollbar-thumb {
+            background: var(--scrollbar-thumb);
+            border-radius: 4px;
+        }
+
+        .nav-item {
+            user-select: none;
+        }
+
+        .nav-item-header {
+            display: flex;
+            align-items: center;
+            padding: 8px 16px;
+            cursor: pointer;
+            color: var(--sidebar-text);
+            transition: background-color 0.15s;
+            gap: 8px;
+        }
+
+        .nav-item-header:hover {
+            background-color: var(--sidebar-hover);
+        }
+
+        .nav-item-header.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .nav-item-header.highlight {
+            background-color: rgba(37, 99, 235, 0.2);
+        }
+
+        .nav-toggle {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: transform 0.2s;
+        }
+
+        .nav-toggle.expanded {
+            transform: rotate(90deg);
+        }
+
+        .nav-toggle svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        .nav-toggle.hidden {
+            visibility: hidden;
+        }
+
+        .nav-icon {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        .nav-icon.folder {
+            color: var(--folder-color);
+        }
+
+        .nav-icon.file {
+            color: var(--file-color);
+        }
+
+        .nav-label {
+            flex: 1;
+            font-size: 0.875rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .nav-children {
+            display: none;
+            padding-left: 20px;
+        }
+
+        .nav-children.expanded {
+            display: block;
+        }
+
+        /* Stats Footer */
+        .sidebar-footer {
+            padding: 16px 20px;
+            border-top: 1px solid var(--sidebar-hover);
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: white;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--sidebar-muted);
+            text-transform: uppercase;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 24px;
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+            gap: 16px;
+        }
+
+        .menu-toggle {
+            display: none;
+            background: none;
+            border: none;
+            padding: 8px;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .breadcrumb-item {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .breadcrumb-item a {
+            color: var(--primary-color);
+            text-decoration: none;
+        }
+
+        .breadcrumb-item a:hover {
+            text-decoration: underline;
+        }
+
+        .breadcrumb-item:last-child {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .breadcrumb-separator {
+            color: var(--text-secondary);
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 8px 12px;
+            background-color: var(--content-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            background-color: var(--card-bg);
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .action-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Content Area */
+        .content-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        /* Welcome Screen */
+        .welcome-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .welcome-icon {
+            width: 80px;
+            height: 80px;
+            color: var(--primary-color);
+            margin-bottom: 24px;
+        }
+
+        .welcome-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+        }
+
+        .welcome-subtitle {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            max-width: 500px;
+            margin-bottom: 32px;
+        }
+
+        .quick-start {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .quick-start-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .quick-start-card:hover {
+            border-color: var(--primary-color);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .quick-start-card h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .quick-start-card p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        /* Folder View */
+        .folder-view {
+            display: none;
+        }
+
+        .folder-view.active {
+            display: block;
+        }
+
+        .folder-header {
+            margin-bottom: 24px;
+        }
+
+        .folder-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .folder-title svg {
+            width: 28px;
+            height: 28px;
+            color: var(--folder-color);
+        }
+
+        .folder-meta {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        .folder-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .folder-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .folder-card:hover {
+            border-color: var(--primary-color);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .folder-card-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .folder-card-icon.folder {
+            background-color: #fef3c7;
+            color: var(--folder-color);
+        }
+
+        .folder-card-icon.file {
+            background-color: #dbeafe;
+            color: var(--file-color);
+        }
+
+        .folder-card-icon svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .folder-card-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .folder-card-title {
+            font-weight: 600;
+            font-size: 0.9375rem;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+            word-wrap: break-word;
+        }
+
+        .folder-card-meta {
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+        }
+
+        /* File View */
+        .file-view {
+            display: none;
+        }
+
+        .file-view.active {
+            display: block;
+        }
+
+        .file-container {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .file-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .file-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .file-title svg {
+            width: 24px;
+            height: 24px;
+            color: var(--file-color);
+        }
+
+        .file-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .file-content {
+            padding: 0;
+            min-height: 500px;
+        }
+
+        .file-content iframe {
+            width: 100%;
+            height: calc(100vh - 220px);
+            min-height: 500px;
+            border: none;
+        }
+
+        .loading-indicator {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 400px;
+            color: var(--text-secondary);
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Search Results */
+        .search-results {
+            display: none;
+        }
+
+        .search-results.active {
+            display: block;
+        }
+
+        .search-results-header {
+            margin-bottom: 20px;
+        }
+
+        .search-results-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .search-results-count {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .search-result-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .search-result-item:hover {
+            border-color: var(--primary-color);
+        }
+
+        .search-result-title {
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .search-result-title svg {
+            width: 16px;
+            height: 16px;
+            color: var(--file-color);
+        }
+
+        .search-result-path {
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+        }
+
+        .search-result-path mark {
+            background-color: #fef08a;
+            color: inherit;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+
+        /* No Results */
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .no-results svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                height: 100%;
+                transform: translateX(-100%);
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .menu-toggle {
+                display: flex;
+            }
+
+            .overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background-color: rgba(0, 0, 0, 0.5);
+                z-index: 99;
+            }
+
+            .overlay.active {
+                display: block;
+            }
+
+            .quick-start {
+                grid-template-columns: 1fr;
+            }
+
+            .folder-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .action-btn span {
+                display: none;
+            }
+        }
+
+        /* Print Styles */
+        @media print {
+            .sidebar, .top-bar {
+                display: none;
+            }
+
+            .main-content {
+                margin: 0;
+            }
+
+            .file-container {
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Overlay for mobile -->
+        <div class="overlay" id="overlay"></div>
+
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                    </svg>
+                    <span>HighLevel KB</span>
+                </div>
+                <div class="search-container">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/>
+                        <path d="m21 21-4.35-4.35"/>
+                    </svg>
+                    <input type="text" class="search-input" id="searchInput" placeholder="Search files and folders...">
+                    <button class="search-clear" id="searchClear">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <nav class="nav-tree-container" id="navTree">
+                <!-- Navigation tree will be generated here -->
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="folderCount">413</div>
+                        <div class="stat-label">Folders</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="fileCount">2,195</div>
+                        <div class="stat-label">Files</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-bar">
+                <button class="menu-toggle" id="menuToggle">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="3" y1="12" x2="21" y2="12"/>
+                        <line x1="3" y1="6" x2="21" y2="6"/>
+                        <line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                </button>
+
+                <div class="breadcrumb" id="breadcrumb">
+                    <span class="breadcrumb-item">
+                        <a href="#" onclick="showWelcome(); return false;">Home</a>
+                    </span>
+                </div>
+
+                <div class="top-actions">
+                    <button class="action-btn" id="expandAllBtn" onclick="expandAll()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="15 3 21 3 21 9"/>
+                            <polyline points="9 21 3 21 3 15"/>
+                            <line x1="21" y1="3" x2="14" y2="10"/>
+                            <line x1="3" y1="21" x2="10" y2="14"/>
+                        </svg>
+                        <span>Expand All</span>
+                    </button>
+                    <button class="action-btn" id="collapseAllBtn" onclick="collapseAll()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="4 14 10 14 10 20"/>
+                            <polyline points="20 10 14 10 14 4"/>
+                            <line x1="14" y1="10" x2="21" y2="3"/>
+                            <line x1="3" y1="21" x2="10" y2="14"/>
+                        </svg>
+                        <span>Collapse All</span>
+                    </button>
+                </div>
+            </header>
+
+            <div class="content-area" id="contentArea">
+                <!-- Welcome Screen -->
+                <div class="welcome-screen" id="welcomeScreen">
+                    <svg class="welcome-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                    </svg>
+                    <h1 class="welcome-title">HighLevel Knowledge Base</h1>
+                    <p class="welcome-subtitle">
+                        Browse through 2,195 help articles organized across 413 categories. 
+                        Use the sidebar to navigate or search for specific topics.
+                    </p>
+                    <div class="quick-start" id="quickStart">
+                        <!-- Quick start cards will be generated -->
+                    </div>
+                </div>
+
+                <!-- Folder View -->
+                <div class="folder-view" id="folderView">
+                    <div class="folder-header">
+                        <h1 class="folder-title" id="folderTitle">
+                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                            </svg>
+                            <span></span>
+                        </h1>
+                        <p class="folder-meta" id="folderMeta"></p>
+                    </div>
+                    <div class="folder-grid" id="folderGrid">
+                        <!-- Folder contents will be generated -->
+                    </div>
+                </div>
+
+                <!-- File View -->
+                <div class="file-view" id="fileView">
+                    <div class="file-container">
+                        <div class="file-header">
+                            <h1 class="file-title" id="fileTitle">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                    <polyline points="14 2 14 8 20 8"/>
+                                </svg>
+                                <span></span>
+                            </h1>
+                            <div class="file-actions">
+                                <button class="action-btn" onclick="openInNewTab()">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                                        <polyline points="15 3 21 3 21 9"/>
+                                        <line x1="10" y1="14" x2="21" y2="3"/>
+                                    </svg>
+                                    <span>Open</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="file-content" id="fileContent">
+                            <div class="loading-indicator" id="loadingIndicator">
+                                <div class="spinner"></div>
+                                <span>Loading content...</span>
+                            </div>
+                            <iframe id="fileFrame" style="display: none;" onload="onFrameLoad()"></iframe>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search Results -->
+                <div class="search-results" id="searchResults">
+                    <div class="search-results-header">
+                        <h2 class="search-results-title">Search Results</h2>
+                        <p class="search-results-count" id="searchResultsCount"></p>
+                    </div>
+                    <div id="searchResultsList"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="file_structure.js"></script>
+
+    <script>
+        // File structure data - This will be populated from the project tree
+        
+
+        // State management
+        let currentPath = [];
+        let currentFile = null;
+        let allFiles = [];
+        let allFolders = [];
+
+        // Initialize the application
+        function init() {
+            buildFileIndex(fileStructure, []);
+            renderNavTree();
+            renderQuickStart();
+            setupEventListeners();
+            
+            // Update stats
+            document.getElementById('folderCount').textContent = allFolders.length.toLocaleString();
+            document.getElementById('fileCount').textContent = allFiles.length.toLocaleString();
+        }
+
+        // Build flat index of all files for search
+        function buildFileIndex(node, path) {
+            const currentPath = [...path, node.name];
+            
+            if (node.type === 'folder') {
+                allFolders.push({
+                    name: node.name,
+                    path: currentPath,
+                    node: node
+                });
+                
+                if (node.children) {
+                    node.children.forEach(child => buildFileIndex(child, currentPath));
+                }
+            } else {
+                allFiles.push({
+                    name: node.name,
+                    path: currentPath,
+                    node: node
+                });
+            }
+        }
+
+        // Render navigation tree
+        function renderNavTree() {
+            const navTree = document.getElementById('navTree');
+            navTree.innerHTML = renderNavItem(fileStructure, []);
+        }
+
+        function renderNavItem(node, path) {
+            const currentPath = [...path, node.name];
+            const pathId = currentPath.join('/').replace(/[^a-zA-Z0-9]/g, '_');
+            
+            if (node.type === 'folder') {
+                const hasChildren = node.children && node.children.length > 0;
+                
+                let html = `
+                    <div class="nav-item" data-path="${currentPath.join('/')}">
+                        <div class="nav-item-header" onclick="toggleFolder('${pathId}', event)" data-path-id="${pathId}">
+                            <span class="nav-toggle ${hasChildren ? '' : 'hidden'}" id="toggle_${pathId}">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="9 18 15 12 9 6"/>
+                                </svg>
+                            </span>
+                            <svg class="nav-icon folder" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                            </svg>
+                            <span class="nav-label" title="${node.name}">${node.name}</span>
+                        </div>
+                `;
+                
+                if (hasChildren) {
+                    html += `<div class="nav-children" id="children_${pathId}">`;
+                    node.children.forEach(child => {
+                        html += renderNavItem(child, currentPath);
+                    });
+                    html += '</div>';
+                }
+                
+                html += '</div>';
+                return html;
+            } else {
+                return `
+                    <div class="nav-item" data-path="${currentPath.join('/')}">
+                        <div class="nav-item-header" onclick="openFile('${currentPath.join('/')}')">
+                            <span class="nav-toggle hidden"></span>
+                            <svg class="nav-icon file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                            <span class="nav-label" title="${node.name}">${node.name.replace('.html', '')}</span>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Toggle folder expansion
+        function toggleFolder(pathId, event) {
+            event.stopPropagation();
+            
+            const toggle = document.getElementById('toggle_' + pathId);
+            const children = document.getElementById('children_' + pathId);
+            
+            if (children) {
+                const isExpanded = children.classList.contains('expanded');
+                
+                if (isExpanded) {
+                    children.classList.remove('expanded');
+                    toggle.classList.remove('expanded');
+                } else {
+                    children.classList.add('expanded');
+                    toggle.classList.add('expanded');
+                }
+            }
+            
+            // Also show folder content in main area
+            const header = event.currentTarget;
+            const pathAttr = header.closest('.nav-item').dataset.path;
+            showFolder(pathAttr);
+        }
+
+        // Show folder contents
+        function showFolder(pathString) {
+            const pathParts = pathString.split('/');
+            let node = fileStructure;
+            
+            // Navigate to the folder
+            for (let i = 1; i < pathParts.length; i++) {
+                if (node.children) {
+                    node = node.children.find(c => c.name === pathParts[i]);
+                }
+            }
+            
+            if (!node || node.type !== 'folder') return;
+            
+            // Update UI
+            hideAllViews();
+            document.getElementById('folderView').classList.add('active');
+            
+            // Update breadcrumb
+            updateBreadcrumb(pathParts);
+            
+            // Update folder header
+            document.querySelector('#folderTitle span').textContent = node.name;
+            
+            const folders = node.children ? node.children.filter(c => c.type === 'folder') : [];
+            const files = node.children ? node.children.filter(c => c.type === 'file') : [];
+            
+            document.getElementById('folderMeta').textContent = 
+                `${folders.length} folder${folders.length !== 1 ? 's' : ''}, ${files.length} file${files.length !== 1 ? 's' : ''}`;
+            
+            // Render folder grid
+            const grid = document.getElementById('folderGrid');
+            grid.innerHTML = '';
+            
+            // Folders first
+            folders.forEach(folder => {
+                const card = document.createElement('div');
+                card.className = 'folder-card';
+                card.onclick = () => {
+                    const newPath = pathString + '/' + folder.name;
+                    expandToPath(newPath);
+                    showFolder(newPath);
+                };
+                
+                const subFolders = folder.children ? folder.children.filter(c => c.type === 'folder').length : 0;
+                const subFiles = folder.children ? folder.children.filter(c => c.type === 'file').length : 0;
+                
+                card.innerHTML = `
+                    <div class="folder-card-icon folder">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                        </svg>
+                    </div>
+                    <div class="folder-card-content">
+                        <div class="folder-card-title">${folder.name}</div>
+                        <div class="folder-card-meta">${subFolders} folders, ${subFiles} files</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            
+            // Then files
+            files.forEach(file => {
+                const card = document.createElement('div');
+                card.className = 'folder-card';
+                card.onclick = () => openFile(pathString + '/' + file.name);
+                
+                card.innerHTML = `
+                    <div class="folder-card-icon file">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                        </svg>
+                    </div>
+                    <div class="folder-card-content">
+                        <div class="folder-card-title">${file.name.replace('.html', '')}</div>
+                        <div class="folder-card-meta">HTML Document</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            
+            // Highlight active nav item
+            highlightNavItem(pathString);
+        }
+
+        // Open file
+        function openFile(pathString) {
+            currentFile = pathString;
+            
+            const pathParts = pathString.split('/');
+            const fileName = pathParts[pathParts.length - 1];
+            
+            // Update UI
+            hideAllViews();
+            document.getElementById('fileView').classList.add('active');
+            
+            // Update breadcrumb
+            updateBreadcrumb(pathParts);
+            
+            // Update file header
+            document.querySelector('#fileTitle span').textContent = fileName.replace('.html', '');
+            
+            // Show loading
+            document.getElementById('loadingIndicator').style.display = 'flex';
+            document.getElementById('fileFrame').style.display = 'none';
+            
+            // Build actual file path (relative to explorer.html)
+            const filePath = pathParts.slice(1).join('/');
+            document.getElementById('fileFrame').src = filePath;
+            
+            // Expand to and highlight nav item
+            expandToPath(pathString);
+            highlightNavItem(pathString);
+            
+            // Close sidebar on mobile
+            closeSidebar();
+        }
+
+        function onFrameLoad() {
+            document.getElementById('loadingIndicator').style.display = 'none';
+            document.getElementById('fileFrame').style.display = 'block';
+        }
+
+        function openInNewTab() {
+            if (currentFile) {
+                const pathParts = currentFile.split('/');
+                const filePath = pathParts.slice(1).join('/');
+                window.open(filePath, '_blank');
+            }
+        }
+
+        // Update breadcrumb
+        function updateBreadcrumb(pathParts) {
+            const breadcrumb = document.getElementById('breadcrumb');
+            let html = `
+                <span class="breadcrumb-item">
+                    <a href="#" onclick="showWelcome(); return false;">Home</a>
+                </span>
+            `;
+            
+            let currentPath = '';
+            pathParts.forEach((part, index) => {
+                currentPath += (index > 0 ? '/' : '') + part;
+                
+                html += `<span class="breadcrumb-separator">›</span>`;
+                
+                if (index === pathParts.length - 1) {
+                    html += `<span class="breadcrumb-item">${part.replace('.html', '')}</span>`;
+                } else {
+                    const pathForClick = currentPath;
+                    html += `
+                        <span class="breadcrumb-item">
+                            <a href="#" onclick="showFolder('${pathForClick}'); return false;">${part}</a>
+                        </span>
+                    `;
+                }
+            });
+            
+            breadcrumb.innerHTML = html;
+        }
+
+        // Expand navigation tree to path
+        function expandToPath(pathString) {
+            const pathParts = pathString.split('/');
+            let currentPath = '';
+            
+            pathParts.forEach((part, index) => {
+                currentPath += (index > 0 ? '/' : '') + part;
+                const pathId = currentPath.replace(/[^a-zA-Z0-9]/g, '_');
+                
+                const children = document.getElementById('children_' + pathId);
+                const toggle = document.getElementById('toggle_' + pathId);
+                
+                if (children) {
+                    children.classList.add('expanded');
+                }
+                if (toggle) {
+                    toggle.classList.add('expanded');
+                }
+            });
+        }
+
+        // Highlight active navigation item
+        function highlightNavItem(pathString) {
+            // Remove all active/highlight classes
+            document.querySelectorAll('.nav-item-header').forEach(el => {
+                el.classList.remove('active', 'highlight');
+            });
+            
+            // Find and highlight the item
+            const items = document.querySelectorAll('.nav-item');
+            items.forEach(item => {
+                if (item.dataset.path === pathString) {
+                    item.querySelector('.nav-item-header').classList.add('active');
+                }
+            });
+        }
+
+        // Show welcome screen
+        function showWelcome() {
+            hideAllViews();
+            document.getElementById('welcomeScreen').style.display = 'flex';
+            
+            document.getElementById('breadcrumb').innerHTML = `
+                <span class="breadcrumb-item">
+                    <a href="#" onclick="showWelcome(); return false;">Home</a>
+                </span>
+            `;
+            
+            document.querySelectorAll('.nav-item-header').forEach(el => {
+                el.classList.remove('active', 'highlight');
+            });
+            
+            closeSidebar();
+        }
+
+        // Hide all views
+        function hideAllViews() {
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('folderView').classList.remove('active');
+            document.getElementById('fileView').classList.remove('active');
+            document.getElementById('searchResults').classList.remove('active');
+        }
+
+        // Render quick start cards
+        function renderQuickStart() {
+            const quickStart = document.getElementById('quickStart');
+            const topFolders = fileStructure.children.slice(0, 8);
+            
+            quickStart.innerHTML = topFolders.map(folder => `
+                <div class="quick-start-card" onclick="showFolder('HTML/${folder.name}'); expandToPath('HTML/${folder.name}');">
+                    <h3>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="#fbbf24">
+                            <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                        </svg>
+                        ${folder.name}
+                    </h3>
+                    <p>${folder.children ? folder.children.length : 0} items</p>
+                </div>
+            `).join('');
+        }
+
+        // Search functionality
+        function setupEventListeners() {
+            const searchInput = document.getElementById('searchInput');
+            const searchClear = document.getElementById('searchClear');
+            
+            let searchTimeout;
+            
+            searchInput.addEventListener('input', (e) => {
+                const query = e.target.value.trim();
+                
+                searchClear.classList.toggle('visible', query.length > 0);
+                
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    if (query.length >= 2) {
+                        performSearch(query);
+                    } else if (query.length === 0) {
+                        showWelcome();
+                    }
+                }, 300);
+            });
+            
+            searchClear.addEventListener('click', () => {
+                searchInput.value = '';
+                searchClear.classList.remove('visible');
+                showWelcome();
+            });
+            
+            // Mobile menu toggle
+            document.getElementById('menuToggle').addEventListener('click', toggleSidebar);
+            document.getElementById('overlay').addEventListener('click', closeSidebar);
+            
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                // Ctrl/Cmd + K to focus search
+                if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                    e.preventDefault();
+                    searchInput.focus();
+                }
+                
+                // Escape to close sidebar on mobile
+                if (e.key === 'Escape') {
+                    closeSidebar();
+                }
+            });
+        }
+
+        function performSearch(query) {
+            const lowerQuery = query.toLowerCase();
+            
+            const results = allFiles.filter(file => {
+                const fileName = file.name.toLowerCase();
+                const pathString = file.path.join('/').toLowerCase();
+                return fileName.includes(lowerQuery) || pathString.includes(lowerQuery);
+            });
+            
+            hideAllViews();
+            document.getElementById('searchResults').classList.add('active');
+            
+            document.getElementById('searchResultsCount').textContent = 
+                `Found ${results.length} result${results.length !== 1 ? 's' : ''} for "${query}"`;
+            
+            const resultsList = document.getElementById('searchResultsList');
+            
+            if (results.length === 0) {
+                resultsList.innerHTML = `
+                    <div class="no-results">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8"/>
+                            <path d="m21 21-4.35-4.35"/>
+                        </svg>
+                        <p>No results found for "${query}"</p>
+                        <p style="font-size: 0.875rem; margin-top: 8px;">Try different keywords or browse the sidebar</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            resultsList.innerHTML = results.slice(0, 100).map(file => {
+                const displayPath = file.path.slice(1, -1).join(' › ');
+                const highlightedName = highlightMatch(file.name.replace('.html', ''), query);
+                
+                return `
+                    <div class="search-result-item" onclick="openFile('${file.path.join('/')}')">
+                        <div class="search-result-title">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                            ${highlightedName}
+                        </div>
+                        <div class="search-result-path">${displayPath}</div>
+                    </div>
+                `;
+            }).join('');
+            
+            if (results.length > 100) {
+                resultsList.innerHTML += `
+                    <p style="text-align: center; color: var(--text-secondary); padding: 20px;">
+                        Showing first 100 results. Refine your search for more specific results.
+                    </p>
+                `;
+            }
+        }
+
+        function highlightMatch(text, query) {
+            const regex = new RegExp(`(${escapeRegex(query)})`, 'gi');
+            return text.replace(regex, '<mark>$1</mark>');
+        }
+
+        function escapeRegex(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        // Expand/Collapse all
+        function expandAll() {
+            document.querySelectorAll('.nav-children').forEach(el => el.classList.add('expanded'));
+            document.querySelectorAll('.nav-toggle').forEach(el => el.classList.add('expanded'));
+        }
+
+        function collapseAll() {
+            document.querySelectorAll('.nav-children').forEach(el => el.classList.remove('expanded'));
+            document.querySelectorAll('.nav-toggle').forEach(el => el.classList.remove('expanded'));
+        }
+
+        // Mobile sidebar
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('overlay').classList.toggle('active');
+        }
+
+        function closeSidebar() {
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('overlay').classList.remove('active');
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
